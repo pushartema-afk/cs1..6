@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>CS 1.6 STYLE | Terrorists vs Special Forces | Three.js FPS</title>
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #000;
+      font-family: 'Courier New', 'Arial', monospace;
+      user-select: none;
+    }
+    #ui {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      color: #fff;
+      z-index: 10;
+    }
+    #hud {
+      position: absolute;
+      left: 20px;
+      top: 12px;
+      font-size: 16px;
+      font-weight: bold;
+      text-shadow: 0 2px 5px black;
+      background: rgba(0,0,0,0.55);
+      padding: 8px 16px;
+      border-radius: 12px;
+      backdrop-filter: blur(4px);
+      pointer-events: none;
+      font-family: monospace;
+    }
+    #crosshair {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 26px;
+      height: 26px;
+      margin-left: -13px;
+      margin-top: -13px;
+      opacity: 0.9;
+      transition: 0.05s linear;
+    }
+    #crosshair::before, #crosshair::after {
+      content: "";
+      position: absolute;
+      background: rgba(255,255,200,0.95);
+      box-shadow: 0 0 5px lime;
+    }
+    #crosshair::before { left: 12px; top: 0; width: 2px; height: 26px; }
+    #crosshair::after { left: 0; top: 12px; width: 26px; height: 2px; }
+    #centerDot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 5px;
+      height: 5px;
+      margin-left: -2.5px;
+      margin-top: -2.5px;
+      background: cyan;
+      border-radius: 50%;
+      box-shadow: 0 0 8px white;
+    }
+    #ammo {
+      position: absolute;
+      right: 20px;
+      bottom: 18px;
+      font-size: 22px;
+      font-weight: bold;
+      font-family: monospace;
+      background: rgba(0,0,0,0.7);
+      padding: 6px 18px;
+      border-radius: 8px;
+      letter-spacing: 2px;
+      pointer-events: none;
+    }
+    #hitFlash {
+      position: absolute;
+      inset: 0;
+      background: rgba(0,0,0,0);
+      transition: background 0.05s;
+      pointer-events: none;
+      z-index: 20;
+    }
+    .bar {
+      width: 180px;
+      height: 12px;
+      background: #2c2c2c;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1px solid #aaa;
+    }
+    .bar > div { height: 100%; width: 100%; background: linear-gradient(90deg, #5aff5a, #b8ff6e); }
+    .redbar > div { background: linear-gradient(90deg, #ff4141, #ff8f5e); }
+    #weaponIcon {
+      position: absolute;
+      bottom: 18px;
+      left: 20px;
+      background: rgba(0,0,0,0.65);
+      padding: 8px 20px;
+      border-radius: 32px;
+      font-size: 18px;
+      font-weight: bold;
+      font-family: monospace;
+      backdrop-filter: blur(6px);
+      pointer-events: none;
+    }
+    #objective {
+      position: absolute;
+      top: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.7);
+      padding: 6px 20px;
+      border-radius: 40px;
+      font-size: 14px;
+      font-weight: bold;
+      text-align: center;
+      white-space: nowrap;
+    }
+    .menu-panel {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(12, 12, 24, 0.94);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,215,0,0.5);
+      border-radius: 28px;
+      padding: 24px 32px;
+      text-align: center;
+      min-width: 340px;
+      pointer-events: auto;
+      z-index: 200;
+      color: #ffefcf;
+      box-shadow: 0 0 50px rgba(0,0,0,0.8);
+    }
+    .menu-panel h1 { margin: 0 0 12px; font-size: 32px; letter-spacing: 2px; }
+    .team-btn {
+      background: linear-gradient(135deg, #2d4f7c, #14283f);
+      border: none;
+      color: white;
+      padding: 12px 18px;
+      margin: 12px 12px;
+      border-radius: 48px;
+      font-weight: bold;
+      font-size: 20px;
+      cursor: pointer;
+      transition: 0.2s;
+      min-width: 140px;
+      pointer-events: auto;
+    }
+    .team-btn.terror { background: linear-gradient(135deg, #8b3c2c, #5e2a1f); }
+    .team-btn.counter { background: linear-gradient(135deg, #2a6291, #123456); }
+    .team-btn:hover { transform: scale(1.05); filter: brightness(1.1); }
+    .weapon-select {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      margin: 20px 0 10px;
+      flex-wrap: wrap;
+    }
+    .weap-btn {
+      background: #2a2a2a;
+      border: 1px solid gold;
+      color: gold;
+      padding: 6px 14px;
+      border-radius: 40px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.1s;
+    }
+    .weap-btn.active {
+      background: #e6b422;
+      color: black;
+      border-color: white;
+      box-shadow: 0 0 12px orange;
+    }
+    .btn {
+      background: gold;
+      color: black;
+      border: none;
+      padding: 12px 28px;
+      border-radius: 60px;
+      font-weight: bold;
+      margin-top: 16px;
+      cursor: pointer;
+      font-size: 18px;
+    }
+    #deathScreen {
+      position: absolute;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.7);
+      z-index: 150;
+      pointer-events: auto;
+    }
+    #weapDesc {
+      font-size: 12px;
+      margin-top: 8px;
+      color: #bbbbbb;
+    }
+    @media (max-width: 700px) { .team-btn { padding: 8px 12px; font-size: 16px; min-width: 110px; } }
+  </style>
+</head>
+<body>
+<div id="ui">
+  <div id="hitFlash"></div>
+  <div id="objective">⚔️ УНИЧТОЖЬТЕ ВРАЖЕСКУЮ КОМАНДУ ⚔️</div>
+  <div id="hud">
+    <div>❤️ HP: <span id="hp">100</span></div>
+    <div>🎯 SCORE: <span id="score">0</span></div>
+    <div>👥 ENEMIES: <span id="enemies">0</span></div>
+    <div class="bar redbar"><div id="hpBar" style="width:100%"></div></div>
+  </div>
+  <div id="ammo">🔫 <span id="ammoValue">30</span> | <span id="reserveVal">90</span></div>
+  <div id="weaponIcon">🔪 KNIFE</div>
+  <div id="crosshair"></div>
+  <div id="centerDot"></div>
+
+  <!-- МЕНЮ ВЫБОРА КОМАНДЫ -->
+  <div id="teamMenu" class="menu-panel" style="display: flex; flex-direction: column;">
+    <h1>🔫 COUNTER-STRIKE 1.6</h1>
+    <p style="margin-bottom: 6px;">ВЫБОР КОМАНДЫ</p>
+    <div style="display: flex; gap: 20px; justify-content: center;">
+      <button id="terrorBtn" class="team-btn terror">🔻 ТЕРРОРИСТЫ</button>
+      <button id="counterBtn" class="team-btn counter">🔹 СПЕЦНАЗ</button>
+    </div>
+    <div style="margin: 12px 0 0;">
+      <p>⚡ ОРУЖИЕ ПО УМОЛЧАНИЮ (можно менять клавишами 1-4)</p>
+      <div class="weapon-select">
+        <button data-weapon="ak47" class="weap-btn">🇷🇺 АК-47</button>
+        <button data-weapon="awm" class="weap-btn">🎯 AWM</button>
+        <button data-weapon="rpg" class="weap-btn">💥 РПГ-7</button>
+        <button data-weapon="knife" class="weap-btn active">🗡️ НОЖ</button>
+      </div>
+      <div id="weapDesc">🗡️ Ближний бой: 80 урона / тихо</div>
+    </div>
+    <button id="startGameBtn" class="btn">▶ НАЧАТЬ БИТВУ</button>
+  </div>
+
+  <div id="deathScreen">
+    <div class="menu-panel" style="background: rgba(30,0,0,0.95);">
+      <h2>💀 ВЫ ПОГИБЛИ 💀</h2>
+      <button id="restartBtn" class="btn">🔄 РЕСТАРТ</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script>
+  (function(){
+    // --- ЭЛЕМЕНТЫ UI ---
+    const hpEl = document.getElementById('hp');
+    const hpBar = document.getElementById('hpBar');
+    const scoreEl = document.getElementById('score');
+    const enemiesSpan = document.getElementById('enemies');
+    const ammoSpan = document.getElementById('ammoValue');
+    const reserveSpan = document.getElementById('reserveVal');
+    const weaponIcon = document.getElementById('weaponIcon');
+    const hitFlashDiv = document.getElementById('hitFlash');
+    const teamMenuDiv = document.getElementById('teamMenu');
+    const deathScreenDiv = document.getElementById('deathScreen');
+    const startGameBtn = document.getElementById('startGameBtn');
+    const restartBtn = document.getElementById('restartBtn');
+    const terrorBtn = document.getElementById('terrorBtn');
+    const counterBtn = document.getElementById('counterBtn');
+    
+    // --- ПЕРЕМЕННЫЕ ИГРЫ ---
+    let scene, camera, renderer, clock = new THREE.Clock();
+    let keys = {};
+    let velocity = new THREE.Vector3(0,0,0);
+    let player = {
+      hp: 100, score: 0, team: "terror", // terror / special
+      currentWeapon: "knife", 
+      ammo: 0, reserveAmmo: 0,
+      canShoot: true, lastShot: 0,
+      shootCooldown: 0,
+      onGround: true,
+      zoom: false, normalFov: 75, zoomFov: 38
+    };
+    const weaponsDB = {
+      ak47: { name: "AK-47", damage: 42, fireRate: 0.1, ammoCap: 30, reserveMax: 90, range: 120, spread: 0.018, icon: "🇷🇺 АК-47" },
+      awm: { name: "AWM", damage: 125, fireRate: 1.2, ammoCap: 5, reserveMax: 30, range: 200, spread: 0.002, icon: "🎯 AWM" },
+      rpg: { name: "РПГ-7", damage: 280, fireRate: 1.8, ammoCap: 1, reserveMax: 5, range: 70, spread: 0.04, splash: true, icon: "💥 РПГ-7" },
+      knife: { name: "НОЖ", damage: 80, fireRate: 0.45, ammoCap: 0, reserveMax: 0, melee: true, icon: "🗡️ НОЖ" }
+    };
+    let currentWeaponObj = weaponsDB.knife;
+    let yaw = -0.5, pitch = 0.2;
+    let running = false, canLook = false;
+    let walls = [];
+    let enemies = [];   // { mesh, hp, speed, type, color }
+    let bullets = [];
+    let playerTeam = "terror"; // terror or spec
+    let enemyTeamColor = 0x4488ff;
+    let playerModelColor = 0xaa5533;
+    
+    // Параметры движения
+    const playerHeight = 1.75;
+    const playerRadius = 0.38;
+    const moveSpeed = 6.8;
+    const jumpPower = 6.5;
+    const gravity = 20;
+    const raycaster = new THREE.Raycaster();
+    
+    // --- ЗВУК (простые WebAudio-бипы + фоновая музыка CS 1.6 loop) ---
+    let audioCtx = null;
+    let musicBuffer = null;
+    let musicSource = null;
+    let isMusicPlaying = false;
+    function initAudio() {
+      if(audioCtx) return;
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      // создаем простой осцилляторный трек в стиле CS menu loop (ритмичный бас)
+      function generateCSMusic() {
+        const sampleRate = 44100;
+        const duration = 5.8;
+        const len = sampleRate * duration;
+        const buffer = audioCtx.createBuffer(2, len, sampleRate);
+        for(let ch=0;ch<2;ch++){
+          let data = buffer.getChannelData(ch);
+          for(let i=0;i<len;i++){
+            let t = i / sampleRate;
+            let mel = 0;
+            mel += Math.sin(t * 220 * Math.PI*2) * 0.2 * Math.sin(t*3.14);
+            mel += Math.sin(t * 440 * Math.PI*2) * 0.15 * (Math.sin(t*8)*0.5+0.5);
+            if(t % 1.2 < 0.2) mel += Math.sin(t * 880 * Math.PI*2) * 0.3;
+            mel *= Math.exp(-t*0.2)*0.7 + 0.3;
+            data[i] = mel * 0.4;
+          }
+        }
+        return buffer;
+      }
+      musicBuffer = generateCSMusic();
+    }
+    function playMusicLoop() {
+      if(!audioCtx || musicBuffer === null) return;
+      if(musicSource) try{ musicSource.stop(); }catch(e){}
+      musicSource = audioCtx.createBufferSource();
+      musicSource.buffer = musicBuffer;
+      musicSource.loop = true;
+      musicSource.connect(audioCtx.destination);
+      musicSource.start();
+      isMusicPlaying = true;
+    }
+    function playShootSound() {
+      if(!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = "sawtooth";
+      osc.frequency.value = 400;
+      gain.gain.value = 0.18;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.3);
+      osc.stop(audioCtx.currentTime+0.2);
+    }
+    function playHitSound() {
+      if(!audioCtx) return;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = 180;
+      gain.gain.value = 0.12;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime+0.25);
+      osc.stop(audioCtx.currentTime+0.2);
+    }
+    
+    // --- ИНИЦИАЛИЗАЦИЯ МИРА ---
+    function init() {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0x5c9ce0);
+      scene.fog = new THREE.FogExp2(0x5c9ce0, 0.012);
+      camera = new THREE.PerspectiveCamera(75, window.innerWidth/window.innerHeight, 0.08, 380);
+      camera.position.set(0, playerHeight, 7);
+      renderer = new THREE.WebGLRenderer({ antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      document.body.appendChild(renderer.domElement);
+      
+      const lightDir = new THREE.DirectionalLight(0xfff5d1, 1.2);
+      lightDir.position.set(18, 32, 12);
+      scene.add(lightDir);
+      scene.add(new THREE.AmbientLight(0x8caeff, 0.65));
+      
+      createMap();
+      initAudio();
+      
+      window.addEventListener('resize', () => { camera.aspect = window.innerWidth/window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth,window.innerHeight); });
+      window.addEventListener('keydown', (e) => { keys[e.code]=true; if(e.code==='KeyR' && running) reloadWeapon(); if(e.code==='Space' && player.onGround && running){ velocity.y=jumpPower; player.onGround=false; } if(e.code==='Digit1') setWeapon('ak47'); if(e.code==='Digit2') setWeapon('awm'); if(e.code==='Digit3') setWeapon('rpg'); if(e.code==='Digit4') setWeapon('knife'); });
+      window.addEventListener('keyup', (e) => { keys[e.code]=false; });
+      document.addEventListener('mousemove', (e) => { if(canLook && running){ yaw -= e.movementX * 0.0022; pitch -= e.movementY * 0.0022; pitch = Math.max(-Math.PI/2.2, Math.min(Math.PI/2.2, pitch)); } });
+      document.addEventListener('mousedown', (e) => { if(!running) return; if(e.button === 0) shoot(); if(e.button === 2) { e.preventDefault(); toggleZoom(); } });
+      document.addEventListener('contextmenu', (e) => e.preventDefault());
+      animate();
+    }
+    
+    function createMap() {
+      const floorMat = new THREE.MeshStandardMaterial({ color: 0x6b8c5c, roughness: 0.9 });
+      const floor = new THREE.Mesh(new THREE.PlaneGeometry(130,130), floorMat);
+      floor.rotation.x = -Math.PI/2; floor.position.y = -0.05; scene.add(floor);
+      const grid = new THREE.GridHelper(130, 30, 0x88aa66, 0x446633);
+      grid.position.y = 0;
+      scene.add(grid);
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xbd8a5a, roughness: 0.6 });
+      function addWall(x,z,sx,sz,height=3.6){ const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, height, sz), wallMat); mesh.position.set(x, height/2, z); scene.add(mesh); walls.push({mesh, box:new THREE.Box3().setFromObject(mesh)}); }
+      addWall(0,-62,130,3,5); addWall(0,62,130,3,5); addWall(-62,0,3,130,5); addWall(62,0,3,130,5);
+      addWall(-25,-18,7,2,3.8); addWall(18,-26,2,9,3.5); addWall(25,18,10,2,4); addWall(-10,35,12,2,3.5);
+      addWall(38,8,3,11,3.2); addWall(-40,-28,4,7,3.2);
+    }
+    
+    function createEnemies(count=8){
+      enemies.forEach(e=>scene.remove(e.mesh));
+      enemies.length=0;
+      const enemyColors = playerTeam === "terror" ? [0x3a86ff,0x2c6e9e] : [0xcc5533,0xaa4422];
+      for(let i=0;i<count;i++){
+        const color = enemyColors[Math.floor(Math.random()*enemyColors.length)];
+        const mat = new THREE.MeshStandardMaterial({ color: color, emissive: 0x331100 });
+        const geo = new THREE.BoxGeometry(0.85, 1.85, 0.85);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.position.set( (Math.random() -0.5)*70, 1, (Math.random()-0.5)*70 );
+        while(Math.abs(mesh.position.x)<5 && Math.abs(mesh.position.z)<5) mesh.position.set( (Math.random()-0.5)*65,1,(Math.random()-0.5)*65);
+        scene.add(mesh);
+        enemies.push({ mesh, hp: 100, speed: 1.2 + Math.random()*0.8, type: "bot", attackCd: 0 });
+      }
+      updateEnemiesCount();
+    }
+    
+    function setWeapon(wepId){
+      if(!weaponsDB[wepId]) return;
+      currentWeaponObj = weaponsDB[wepId];
+      player.currentWeapon = wepId;
+      player.ammo = currentWeaponObj.ammoCap;
+      player.reserveAmmo = currentWeaponObj.reserveMax;
+      player.shootCooldown = currentWeaponObj.fireRate;
+      weaponIcon.innerHTML = `${currentWeaponObj.icon} ${currentWeaponObj.name}`;
+      if(wepId==='knife') ammoSpan.innerText = "∞";
+      else ammoSpan.innerText = player.ammo;
+      reserveSpan.innerText = player.reserveAmmo;
+      document.querySelectorAll('.weap-btn').forEach(btn=>btn.classList.remove('active'));
+      document.querySelector(`[data-weapon="${wepId}"]`)?.classList.add('active');
+    }
+    
+    function reloadWeapon(){
+      if(currentWeaponObj.melee) return;
+      if(player.ammo === currentWeaponObj.ammoCap) return;
+      let needed = currentWeaponObj.ammoCap - player.ammo;
+      let take = Math.min(needed, player.reserveAmmo);
+      player.ammo += take;
+      player.reserveAmmo -= take;
+      updateAmmoUI();
+    }
+    function updateAmmoUI(){
+      if(currentWeaponObj.melee) { ammoSpan.innerText = "∞"; reserveSpan.innerText = "-"; }
+      else { ammoSpan.innerText = player.ammo; reserveSpan.innerText = player.reserveAmmo; }
+    }
+    function toggleZoom(){
+      if(currentWeaponObj.name === "AWM" || currentWeaponObj.name === "AK-47"){
+        player.zoom = !player.zoom;
+        camera.fov = player.zoom ? player.zoomFov : player.normalFov;
+        camera.updateProjectionMatrix();
+      }
+    }
+    function shoot(){
+      if(!running) return;
+      let now = performance.now()/1000;
+      if(now - player.lastShot < currentWeaponObj.fireRate) return;
+      if(!currentWeaponObj.melee && player.ammo <= 0) return;
+      player.lastShot = now;
+      if(!currentWeaponObj.melee) player.ammo--;
+      updateAmmoUI();
+      playShootSound();
+      hitFlashDiv.style.background = "rgba(255,220,140,0.2)";
+      setTimeout(()=>hitFlashDiv.style.background="rgba(0,0,0,0)", 60);
+      
+      if(currentWeaponObj.melee){
+        let nearest = null, minDist = 2.1;
+        for(let e of enemies){
+          let dist = camera.position.distanceTo(e.mesh.position);
+          if(dist < minDist){ minDist = dist; nearest = e; }
+        }
+        if(nearest){ nearest.hp -= currentWeaponObj.damage; if(nearest.hp<=0) killEnemy(nearest); else playHitSound(); }
+        return;
+      }
+      // стрельба из огнестрела
+      let origin = camera.position.clone();
+      let dir = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+      if(currentWeaponObj.spread){
+        dir.x += (Math.random()-0.5)*currentWeaponObj.spread;
+        dir.y += (Math.random()-0.5)*currentWeaponObj.spread;
+        dir.normalize();
+      }
+      raycaster.set(origin, dir);
+      let intersects = raycaster.intersectObjects([...enemies.map(e=>e.mesh), ...walls.map(w=>w.mesh)]);
+      if(intersects.length){
+        let hitObj = intersects[0].object;
+        let enemyHit = enemies.find(e=>e.mesh === hitObj);
+        if(enemyHit){
+          let dmg = currentWeaponObj.damage;
+          if(currentWeaponObj.name==="РПГ-7"){
+            dmg = 280;
+            for(let e of enemies){
+              let distTo = e.mesh.position.distanceTo(intersects[0].point);
+              if(distTo < 3.5 && e !== enemyHit) e.hp -= 110;
+            }
+          }
+          enemyHit.hp -= dmg;
+          if(enemyHit.hp <= 0) killEnemy(enemyHit);
+          else playHitSound();
+        }
+      }
+    }
+    function killEnemy(enemy){
+      scene.remove(enemy.mesh);
+      const idx = enemies.indexOf(enemy);
+      if(idx !== -1) enemies.splice(idx,1);
+      player.score += 1;
+      updateHUDScore();
+      updateEnemiesCount();
+      if(enemies.length===0){
+        setTimeout(()=>{ alert("🏆 ПОБЕДА! ВСЕ ВРАГИ УНИЧТОЖЕНЫ! 🏆"); resetMatch(); }, 50);
+      }
+    }
+    function updateHUDScore(){ scoreEl.innerText = player.score; }
+    function updateEnemiesCount(){ enemiesSpan.innerText = enemies.length; }
+    function updateHPUI(){ hpEl.innerText = Math.max(0,player.hp); hpBar.style.width = Math.max(0,player.hp)+'%'; }
+    
+    function movePlayer(dt){
+      if(!running) return;
+      let moveVec = new THREE.Vector3();
+      let forward = new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0), yaw);
+      let right = new THREE.Vector3(1,0,0).applyAxisAngle(new THREE.Vector3(0,1,0), yaw);
+      if(keys['KeyW']) moveVec.z -=1;
+      if(keys['KeyS']) moveVec.z +=1;
+      if(keys['KeyA']) moveVec.x -=1;
+      if(keys['KeyD']) moveVec.x +=1;
+      if(moveVec.length()>0) moveVec.normalize();
+      let wishDir = new THREE.Vector3().addScaledVector(forward, -moveVec.z).addScaledVector(right, moveVec.x);
+      wishDir.multiplyScalar(moveSpeed * dt);
+      camera.position.x += wishDir.x;
+      camera.position.z += wishDir.z;
+      
+      velocity.y -= gravity * dt;
+      camera.position.y += velocity.y * dt;
+      if(camera.position.y <= playerHeight){
+        camera.position.y = playerHeight;
+        velocity.y = 0;
+        player.onGround = true;
+      } else player.onGround = false;
+      
+      const playerBox = new THREE.Box3(new THREE.Vector3(camera.position.x-playerRadius, camera.position.y-playerHeight, camera.position.z-playerRadius), new THREE.Vector3(camera.position.x+playerRadius, camera.position.y, camera.position.z+playerRadius));
+      for(let w of walls){
+        w.box.setFromObject(w.mesh);
+        if(playerBox.intersectsBox(w.box)){
+          let dx = camera.position.x - w.mesh.position.x;
+          let dz = camera.position.z - w.mesh.position.z;
+          if(Math.abs(dx) > Math.abs(dz)) camera.position.x += Math.sign(dx)*0.12;
+          else camera.position.z += Math.sign(dz)*0.12;
+        }
+      }
+      camera.position.x = Math.min(58, Math.max(-58, camera.position.x));
+      camera.position.z = Math.min(58, Math.max(-58, camera.position.z));
+    }
+    
+    function updateEnemiesAI(dt){
+      for(let e of enemies){
+        let toPlayer = new THREE.Vector3().subVectors(camera.position, e.mesh.position);
+        let dist = toPlayer.length();
+        toPlayer.y = 0; toPlayer.normalize();
+        if(dist < 20){
+          e.mesh.position.addScaledVector(toPlayer, e.speed * dt);
+          if(dist < 1.5){
+            if(!e.attackTimer || e.attackTimer<=0){
+              player.hp -= 14;
+              updateHPUI();
+              hitFlashDiv.style.background = "rgba(200,0,0,0.45)";
+              setTimeout(()=>{ if(hitFlashDiv) hitFlashDiv.style.background = "rgba(0,0,0,0)"; }, 150);
+              e.attackTimer = 0.65;
+              playHitSound();
+            } else e.attackTimer -= dt;
+          }
+        } else {
+          let randMove = new THREE.Vector3(Math.sin(Date.now()*0.7+ e.mesh.position.x)*0.5,0, Math.cos(Date.now()*0.5+ e.mesh.position.z)*0.5).normalize();
+          e.mesh.position.addScaledVector(randMove, e.speed * 0.5 * dt);
+        }
+        e.mesh.position.y = 0.95;
+        e.mesh.position.x = Math.min(56, Math.max(-56, e.mesh.position.x));
+        e.mesh.position.z = Math.min(56, Math.max(-56, e.mesh.position.z));
+        e.mesh.lookAt(camera.position);
+      }
+      if(player.hp <= 0){
+        player.hp = 0; updateHPUI(); running = false; canLook = false;
+        deathScreenDiv.style.display = "flex";
+        document.exitPointerLock();
+      }
+    }
+    
+    function resetMatch(){
+      player.hp = 100; player.score = 0;
+      velocity.set(0,0,0);
+      camera.position.set(0, playerHeight, 6);
+      yaw = -0.5; pitch = 0.2;
+      setWeapon(player.currentWeapon || "ak47");
+      createEnemies(7);
+      updateHPUI(); updateHUDScore();
+      running = true; canLook = true;
+      deathScreenDiv.style.display = "none";
+      document.body.requestPointerLock();
+    }
+    
+    function startMatch(team){
+      playerTeam = team;
+      player.team = team;
+      player.hp = 100; player.score = 0;
+      setWeapon("knife");
+      createEnemies(7);
+      teamMenuDiv.style.display = "none";
+      running = true; canLook = true;
+      document.body.requestPointerLock();
+      if(audioCtx && !isMusicPlaying){ audioCtx.resume(); playMusicLoop(); }
+      updateHPUI(); updateHUDScore();
+    }
+    
+    // Управление выбором команд через кнопки
+    terrorBtn.onclick = () => { playerTeam = "terror"; enemyTeamColor = 0x4488ff; };
+    counterBtn.onclick = () => { playerTeam = "spec"; enemyTeamColor = 0xcc6644; };
+    startGameBtn.onclick = () => { startMatch(playerTeam); };
+    restartBtn.onclick = () => { resetMatch(); };
+    document.querySelectorAll('.weap-btn').forEach(btn=>{
+      btn.onclick = ()=> setWeapon(btn.dataset.weapon);
+    });
+    function updateCameraRot(){ camera.quaternion.setFromEuler(new THREE.Euler(pitch, yaw, 0, 'YXZ')); }
+    function animate(){
+      requestAnimationFrame(animate);
+      let dt = Math.min(clock.getDelta(), 0.033);
+      if(running){
+        movePlayer(dt);
+        updateEnemiesAI(dt);
+        updateCameraRot();
+        if(player.hp<=0) { running=false; canLook=false; deathScreenDiv.style.display="flex"; document.exitPointerLock(); }
+      }
+      renderer.render(scene, camera);
+    }
+    init();
+  })();
+</script>
+</body>
+</html>
